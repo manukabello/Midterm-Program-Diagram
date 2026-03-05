@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>OPEN. CIRCUIT. — Architectural System</title>
+<link rel="icon" type="image/svg+xml" href="cursor.svg">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700&family=Rajdhani:wght@300;400;500&family=Share+Tech+Mono&display=swap');
+*{cursor:url('cursor.svg') 16 16,crosshair;box-sizing:border-box}
+:root{
+    --cyan:#00e5ff;
+    --amber:#ffb300;
+    --grid:rgba(0,229,255,0.06);
+}
+body{margin:0;overflow:hidden;background:#000;font-family:'Rajdhani',sans-serif}
+
+/* Scanline overlay */
+body::before{
+    content:'';position:fixed;inset:0;pointer-events:none;z-index:300;
+    background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.07) 2px,rgba(0,0,0,0.07) 4px);
+}
+
+/* Grid horizon lines */
+body::after{
+    content:'';position:fixed;inset:0;pointer-events:none;z-index:1;
+    background:
+        linear-gradient(90deg,var(--grid) 1px,transparent 1px),
+        linear-gradient(0deg,var(--grid) 1px,transparent 1px);
+    background-size:60px 60px;
+    mask-image:radial-gradient(ellipse 80% 60% at 50% 100%,black 0%,transparent 100%);
+}
+
+#ui-help{
+    position:absolute;top:20px;left:20px;color:var(--cyan);
+    background:rgba(0,0,0,0.72);padding:13px 16px;
+    border:1px solid rgba(0,229,255,0.22);
+    border-left:2px solid var(--cyan);
+    font-family:'Share Tech Mono',monospace;
+    font-size:9px;pointer-events:none;z-index:100;
+    letter-spacing:0.14em;line-height:2.1;
+    opacity:0;transition:opacity 1.5s;
+    text-shadow:0 0 8px var(--cyan);
+}
+
+/* Slider — top right, horizontal */
+#slider-wrap{
+    position:absolute;top:20px;right:20px;
+    display:flex;flex-direction:row;align-items:center;gap:10px;
+    opacity:0;pointer-events:none;z-index:100;
+}
+#slider-wrap label{
+    font-family:'Orbitron',monospace;
+    font-size:8px;letter-spacing:0.22em;color:var(--amber);
+    text-transform:uppercase;user-select:none;white-space:nowrap;
+    text-shadow:0 0 6px var(--amber);
+}
+#sep-slider{
+    -webkit-appearance:none;
+    width:120px;height:2px;
+    background:rgba(0,229,255,0.2);
+    border-radius:0px;outline:none;cursor:pointer;
+}
+#sep-slider::-webkit-slider-thumb{
+    -webkit-appearance:none;width:10px;height:10px;
+    border-radius:0;background:var(--cyan);border:none;
+    box-shadow:0 0 8px var(--cyan);
+}
+
+#hover-label{
+    position:fixed;pointer-events:none;
+    font-family:'Orbitron',monospace;
+    font-size:9px;letter-spacing:0.22em;text-transform:uppercase;
+    opacity:0;transition:opacity 0.1s;
+    z-index:200;white-space:nowrap;
+    text-shadow:0 0 8px currentColor;
+}
+
+/* Info panel — shown below slider when exploded and clicked */
+#info-panel{
+    position:absolute;top:60px;right:20px;width:265px;color:#c8e8ff;
+    border:1px solid rgba(0,229,255,0.22);
+    border-left:2px solid var(--cyan);
+    background:rgba(0,4,12,0.88);
+    padding:18px 20px;font-size:10px;letter-spacing:0.06em;line-height:1.9;
+    z-index:150;opacity:0;pointer-events:none;transition:opacity 0.3s;
+    font-family:'Rajdhani',sans-serif;font-weight:400;
+}
+#info-panel.visible{opacity:1;pointer-events:auto}
+#panel-swatch{width:100%;height:1px;margin-bottom:14px;box-shadow:0 0 6px currentColor}
+#panel-name{
+    font-family:'Orbitron',monospace;
+    font-size:10px;letter-spacing:0.22em;text-transform:uppercase;
+    margin-bottom:8px;padding-bottom:8px;
+    border-bottom:1px solid rgba(0,229,255,0.12);
+    text-shadow:0 0 8px currentColor;
+}
+#panel-desc{opacity:0.80;font-size:11px;line-height:1.85;font-weight:300}
+#panel-close{
+    margin-top:16px;font-family:'Share Tech Mono',monospace;
+    font-size:8px;letter-spacing:0.16em;
+    text-transform:uppercase;color:rgba(0,229,255,0.35);
+    cursor:pointer;transition:color 0.15s;
+}
+#panel-close:hover{color:var(--cyan);text-shadow:0 0 8px var(--cyan)}
+
+/* Flicker animation for slider appearance */
+@keyframes flicker{
+    0%  {opacity:0}
+    15% {opacity:1}
+    25% {opacity:0}
+    40% {opacity:1}
+    50% {opacity:0}
+    65% {opacity:1}
+    100%{opacity:1}
+}
+.flicker{ animation:flicker 0.4s ease forwards; }
+</style>
+</head>
+<body>
+
+<div id="ui-help">
+    [ SPACE ] — DETONATE STRUCTURAL CLOUD<br>
+    [ CLICK ] — SELECT PROGRAM<br>
+    [ ESC &nbsp;] — DESELECT<br>
+    [ SCROLL ] — ZOOM &nbsp;|&nbsp; [ MOUSE ] — ORBIT
+</div>
+
+<div id="slider-wrap">
+    <label>SEPARATE</label>
+    <input type="range" id="sep-slider" min="0" max="1" step="0.01" value="0">
+    <label>LEVELS</label>
+</div>
+
+<div id="hover-label"></div>
+<div id="info-panel">
+    <div id="panel-swatch"></div>
+    <div id="panel-name"></div>
+    <div id="panel-desc"></div>
+    <div id="panel-close">[ ESC / CLICK TO CLOSE ]</div>
+</div>
+
+<script type="importmap">
+{
+    "imports": {
+        "three":                                         "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/examples/jsm/loaders/GLTFLoader.js":     "https://unpkg.com/three@0.160.0/examples/jsm/loaders/GLTFLoader.js",
+        "three/examples/jsm/controls/OrbitControls.js": "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js"
+    }
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader }    from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+// ─── Renderer ─────────────────────────────────────────────────────────────────
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+document.body.appendChild(renderer.domElement);
+
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.5, 80000);
+
+// Camera must be in scene so children (starfield) render correctly
+scene.add(camera);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.enabled       = false;
+controls.minDistance   = 30;
+controls.maxDistance   = 2000;
+
+// ─── Lighting ─────────────────────────────────────────────────────────────────
+scene.add(new THREE.AmbientLight(0xffffff, 3.0));
+const sun = new THREE.DirectionalLight(0xffffff, 2.5);
+sun.position.set(60,120,40); scene.add(sun);
+const back = new THREE.DirectionalLight(0xffffff, 0.8);
+back.position.set(-60,40,-80); scene.add(back);
+
+const starContainer = new THREE.Object3D();
+scene.add(starContainer); // Scene-level, not camera child — reacts to orbit/pan
+
+(function buildStarfield(){
+    // ── Nebula texture — high-res canvas, seam-safe, soft blending ──
+    const W=4096, H=2048;
+    const nebulaCanvas=document.createElement('canvas');
+    nebulaCanvas.width=W; nebulaCanvas.height=H;
+    const ctx=nebulaCanvas.getContext('2d');
+
+    ctx.fillStyle='#000000';
+    ctx.fillRect(0,0,W,H);
+
+    // addCluster: draw a soft elliptical glow, tiling at the horizontal seam
+    const addCluster=(x,y,rx,ry,r,g,b,alpha)=>{
+        // Draw at x and also at x±W to seamlessly tile the horizontal edge
+        const offsets=[0, W, -W];
+        offsets.forEach(dx=>{
+            const cx=x+dx;
+            // Skip if completely outside canvas (minor optimisation)
+            if(cx+rx<0||cx-rx>W) return;
+            ctx.save();
+            ctx.translate(cx,y);
+            ctx.scale(1, ry/rx);
+            const grad=ctx.createRadialGradient(0,0,0, 0,0,rx);
+            grad.addColorStop(0,   `rgba(${r},${g},${b},${alpha.toFixed(4)})`);
+            grad.addColorStop(0.35,`rgba(${r},${g},${b},${(alpha*0.35).toFixed(4)})`);
+            grad.addColorStop(0.7, `rgba(${r},${g},${b},${(alpha*0.08).toFixed(4)})`);
+            grad.addColorStop(1,   `rgba(${r},${g},${b},0)`);
+            ctx.fillStyle=grad;
+            ctx.beginPath();ctx.arc(0,0,rx,0,Math.PI*2);ctx.fill();
+            ctx.restore();
+        });
+    };
+
+    // Main galactic band — wide flat ellipses at canvas equator (y≈H/2)
+    for(let i=0;i<16;i++){
+        const x=Math.random()*W;
+        const y=(H/2-80)+Math.random()*160;
+        const rx=160+Math.random()*340, ry=50+Math.random()*130;
+        addCluster(x,y,rx,ry, 155,180,235, 0.020+Math.random()*0.022);
+    }
+    for(let i=0;i<10;i++){
+        const x=Math.random()*W;
+        const y=(H/2-120)+Math.random()*240;
+        const rx=100+Math.random()*220, ry=30+Math.random()*80;
+        addCluster(x,y,rx,ry, 195,165,235, 0.012+Math.random()*0.016);
+    }
+    // Faint scattered nebulae — very low alpha, spread all over
+    const nebRGB=[[0,90,210],[150,45,190],[210,85,25],[35,160,140]];
+    for(let i=0;i<16;i++){
+        const x=Math.random()*W, y=Math.random()*H;
+        const rx=60+Math.random()*180, ry=rx*(0.35+Math.random()*0.55);
+        const [nr,ng,nb]=nebRGB[Math.floor(Math.random()*nebRGB.length)];
+        addCluster(x,y,rx,ry,nr,ng,nb, 0.007+Math.random()*0.012);
+    }
+
+    const nebTex=new THREE.CanvasTexture(nebulaCanvas);
+    nebTex.magFilter=THREE.LinearFilter;
+    nebTex.minFilter=THREE.LinearMipmapLinearFilter;
+    nebTex.generateMipmaps=true;
+    nebTex.anisotropy=4;
+
+    // Nebula sphere at 5400, stars at 5800 — stars always render in front
+    const nebGeo=new THREE.SphereGeometry(5400,64,32);
+    const nebMat=new THREE.MeshBasicMaterial({map:nebTex,side:THREE.BackSide,depthWrite:false,depthTest:false});
+    starContainer.add(new THREE.Mesh(nebGeo,nebMat));
+
+    // ── Stars at r=5800 — outside nebula sphere ──
+    const N=28000;
+    const pos=new Float32Array(N*3);
+    const sz =new Float32Array(N);
+    const col=new Float32Array(N*3);
+
+    for(let i=0;i<N;i++){
+        const theta=Math.random()*Math.PI*2;
+        let phi;
+        if(i<N*0.30) phi=Math.PI*0.5+(Math.random()-0.5)*0.65;
+        else         phi=Math.acos(2*Math.random()-1);
+        const r=5800;
+        pos[i*3]  =r*Math.sin(phi)*Math.cos(theta);
+        pos[i*3+1]=r*Math.cos(phi);
+        pos[i*3+2]=r*Math.sin(phi)*Math.sin(theta);
+
+        const rand=Math.random();
+        sz[i]=rand<0.72 ? 0.8+Math.random()*1.0
+             :rand<0.93 ? 2.0+Math.random()*2.5
+             :            4.5+Math.random()*5.0;
+
+        const t=Math.random();
+        if     (t<0.58){col[i*3]=1.0;col[i*3+1]=1.0; col[i*3+2]=1.0;}
+        else if(t<0.73){col[i*3]=0.7;col[i*3+1]=0.85;col[i*3+2]=1.0;}
+        else if(t<0.88){col[i*3]=1.0;col[i*3+1]=0.92;col[i*3+2]=0.65;}
+        else           {col[i*3]=0.9;col[i*3+1]=0.7; col[i*3+2]=1.0;}
+    }
+
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    geo.setAttribute('aSize',   new THREE.BufferAttribute(sz,1));
+    geo.setAttribute('aColor',  new THREE.BufferAttribute(col,3));
+
+    const mat=new THREE.ShaderMaterial({
+        vertexShader:`
+            attribute float aSize;
+            attribute vec3  aColor;
+            varying   vec3  vCol;
+            varying   float vB;
+            void main(){
+                vCol=aColor; vB=aSize;
+                vec4 mv=modelViewMatrix*vec4(position,1.0);
+                float ps=aSize*(900.0/-mv.z);
+                gl_PointSize=clamp(ps,0.6,12.0);
+                gl_Position=projectionMatrix*mv;
+            }
+        `,
+        fragmentShader:`
+            varying vec3  vCol;
+            varying float vB;
+            void main(){
+                vec2  uv  =gl_PointCoord-0.5;
+                float d   =length(uv)*2.0;
+                float core=1.0-smoothstep(0.0,0.28,d);
+                float glow=(1.0-smoothstep(0.28,1.0,d))*clamp(vB*0.15,0.0,0.7);
+                float a   =core+glow;
+                if(a<0.01) discard;
+                vec3 fc=mix(vCol,vec3(1.0),core*clamp(vB*0.18,0.0,0.85));
+                gl_FragColor=vec4(fc,clamp(a,0.0,1.0));
+            }
+        `,
+        transparent:true,depthWrite:false,depthTest:false,
+    });
+    starContainer.add(new THREE.Points(geo,mat));
+})();
+
+// ─── Program data ─────────────────────────────────────────────────────────────
+const PROGRAMS = {
+    cores:      {label:'CORES',              hoverText:'Cores',             fallbackColor:0xb0bec5,
+                 desc:'Vertical circulation and building services. They connect the ground, elevated volumes, and public circulation.'},
+    admin:      {label:'ADMINISTRATION',     hoverText:'Administration',    fallbackColor:0x1e88e5,
+                 desc:'Offices and support spaces for museum staff and curatorial work. Integrated into the building rather than isolated from the public areas.'},
+    education:  {label:'EDUCATIONAL SPACES', hoverText:'Educational Spaces',fallbackColor:0xfdd835,
+                 desc:'Rooms for workshops, lectures, and media production. Learning and making happen directly within the museum environment.'},
+    exhibition: {label:'EXHIBITION SPACES',  hoverText:'Exhibition Spaces', fallbackColor:0xe53935,
+                 desc:'Distributed galleries for media installations, projections, and interactive work. Multiple exhibitions can run simultaneously and overlap rather than being organized in one central hall.'},
+    flex:       {label:'FLEXIBLE VR SPACE',  hoverText:'Flexible VR Space', fallbackColor:0x9c27b0,
+                 desc:'A reconfigurable black-box space for VR, gaming, immersive film, and live digital media. The space can shift between exhibition, performance, and experimentation.'},
+    market:     {label:'MARKET',             hoverText:'Market',            fallbackColor:0xef6c00,
+                 desc:'A flexible public market space for local vendors, food stalls, books, and media-related goods. It brings everyday activity into the museum and strengthens the connection between the building and the street.'},
+    restaurant: {label:'RESTAURANT',         hoverText:'Restaurant',        fallbackColor:0xe91e63,
+                 desc:'A public social space open to visitors and the city. It acts as an informal gathering place connected to the museum.'},
+};
+
+// Alternating Y-level: 0,+1,-1,+2,-2,+3,-3
+const PROG_KEYS = Object.keys(PROGRAMS);
+const Y_LEVELS  = {};
+PROG_KEYS.forEach((k,i)=>{
+    if(i===0){Y_LEVELS[k]=0;return;}
+    const h=Math.ceil(i/2);
+    Y_LEVELS[k]=i%2===1?h:-h;
+});
+const STACK_SPACING=18;
+
+// ─── Resin shader ─────────────────────────────────────────────────────────────
+const resinVert=`
+    uniform float uYOffset;
+    varying vec3 vNormal;
+    varying vec3 vViewDir;
+    void main(){
+        vec4 wp=modelMatrix*vec4(position,1.0);
+        wp.y+=uYOffset;
+        vNormal =normalize(mat3(modelMatrix)*normal);
+        vViewDir=normalize(cameraPosition-wp.xyz);
+        gl_Position=projectionMatrix*viewMatrix*wp;
+    }
+`;
+const resinFrag=`
+    uniform vec3  uColor;
+    uniform float uOpacity;
+    uniform float uEmissive;
+    varying vec3  vNormal;
+    varying vec3  vViewDir;
+    void main(){
+        vec3 n=normalize(vNormal);vec3 v=normalize(vViewDir);
+        float NdV=max(dot(n,v),0.0);
+        float fr=pow(1.0-NdV,3.2);
+        vec3 body=mix(uColor*(0.65+uEmissive),vec3(0.96,0.98,1.0),0.28*(1.0-fr));
+        vec3 rim =uColor*(1.6+uEmissive*0.5);
+        vec3 col =mix(body,rim,fr*0.80);
+        col=mix(col,vec3(1.0),pow(fr,1.6)*0.50);
+        float alpha=clamp(uOpacity*(0.42+fr*0.58),0.0,1.0);
+        gl_FragColor=vec4(col,alpha);
+    }
+`;
+
+// ─── Registry ─────────────────────────────────────────────────────────────────
+const registry   ={};
+let   selectedKey=null;
+let   sceneCenter=new THREE.Vector3();
+const programGroup=new THREE.Group();
+scene.add(programGroup);
+
+// Invisible hit-proxy group — contains one Box3Helper-sized invisible mesh per program
+// These are NOT children of programGroup so they don't rotate with it.
+// Each frame we project their world position to match the visual geometry.
+const hitProxies={}; // key -> {mesh, baseWorldCenter}
+const hitProxyGroup = new THREE.Group();
+scene.add(hitProxyGroup);
+
+// ─── Cloud shader ─────────────────────────────────────────────────────────────
+const cloudVert=`
+    uniform float uExplode;
+    uniform float uTime;
+    attribute vec3  centerDir;
+    attribute float randomSpeed;
+    void main(){
+        vec3 dd=vec3(centerDir.x,centerDir.y*0.1,centerDir.z);
+        vec3 p=position+dd*uExplode*85.0;
+        // Reduced spin: 0.22 -> 0.08, so much less rotation
+        float ang=uTime*randomSpeed*uExplode*0.14;
+        float s=sin(ang),c=cos(ang);
+        vec3 f=p;f.x=p.x*c-p.z*s;f.z=p.x*s+p.z*c;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(f,1.0);
+    }
+`;
+let cloudMesh, cloudMaterial;
+
+function setupShatterCloud(node){
+    const geo=node.geometry.toNonIndexed();
+    const cnt=geo.attributes.position.count;
+    const dirs=new Float32Array(cnt*3),spds=new Float32Array(cnt);
+    node.updateWorldMatrix(true,false);
+    const pos=geo.attributes.position;
+    for(let i=0;i<cnt;i+=3){
+        const vA=new THREE.Vector3(pos.getX(i),  pos.getY(i),  pos.getZ(i))  .applyMatrix4(node.matrixWorld);
+        const vB=new THREE.Vector3(pos.getX(i+1),pos.getY(i+1),pos.getZ(i+1)).applyMatrix4(node.matrixWorld);
+        const vC=new THREE.Vector3(pos.getX(i+2),pos.getY(i+2),pos.getZ(i+2)).applyMatrix4(node.matrixWorld);
+        const dir=new THREE.Vector3().add(vA).add(vB).add(vC).divideScalar(3).normalize();
+        const spd=0.3+Math.random()*0.5;
+        for(let j=0;j<3;j++){
+            dirs[(i+j)*3]=dir.x;dirs[(i+j)*3+1]=dir.y;dirs[(i+j)*3+2]=dir.z;spds[i+j]=spd;
+        }
+    }
+    geo.applyMatrix4(node.matrixWorld);
+    geo.setAttribute('centerDir',  new THREE.BufferAttribute(dirs,3));
+    geo.setAttribute('randomSpeed',new THREE.BufferAttribute(spds,1));
+
+    cloudMaterial=new THREE.ShaderMaterial({
+        uniforms:{uExplode:{value:0},uTime:{value:0}},
+        vertexShader:cloudVert,
+        // Always visible white — explosion is just the geometry flying apart
+        fragmentShader:`void main(){ gl_FragColor=vec4(1.0,1.0,1.0,1.0); }`,
+        side:THREE.DoubleSide,
+    });
+    cloudMesh=new THREE.Mesh(geo,cloudMaterial);
+    programGroup.add(cloudMesh);
+}
+
+// ─── Travel lines — built AFTER geometry loads, ONLY shown when exploded ───────
+const travelLines=new THREE.Group();
+travelLines.visible=false;
+programGroup.add(travelLines);
+
+function buildTravelLines(){
+    travelLines.clear();
+    Object.entries(registry).forEach(([key,entry])=>{
+        const level=Y_LEVELS[key]??0;
+        if(level===0) return;
+
+        // Compute bounding box centroid in programGroup LOCAL space
+        // (meshes are direct children of programGroup, position is local)
+        const box=new THREE.Box3();
+        entry.meshes.forEach(({mesh})=>box.expandByObject(mesh));
+        const center=new THREE.Vector3();
+        box.getCenter(center); // this is in world space since meshes are in programGroup
+
+        // Convert world center back to programGroup local space
+        const localCenter=center.clone();
+        programGroup.worldToLocal(localCenter);
+
+        // Line starts and ends at same point (zero length = invisible at slider=0)
+        const pts=[
+            new THREE.Vector3(localCenter.x, localCenter.y, localCenter.z),
+            new THREE.Vector3(localCenter.x, localCenter.y, localCenter.z),
+        ];
+        const geo=new THREE.BufferGeometry().setFromPoints(pts);
+        const lineColor = entry.color ? entry.color.clone() : new THREE.Color(0x00e5ff);
+        const mat=new THREE.LineDashedMaterial({
+            color:lineColor,
+            transparent:true,
+            opacity:0.0,
+            dashSize:1.5,
+            gapSize:1.0
+        });
+        const line=new THREE.Line(geo,mat);
+        line.computeLineDistances();
+        line.userData.programKey=key;
+        line.userData.baseOpacity=0.55;
+        line.userData.localCenter=localCenter.clone();
+        line.userData.currentOff=0;
+        travelLines.add(line);
+    });
+}
+
+// ─── Load GLBs ────────────────────────────────────────────────────────────────
+const loader     =new GLTFLoader();
+const PROG_FILES =['admin.glb','cores.glb','education.glb','exhibition.glb','flex.glb','market.glb','restaurant.glb'];
+const ALL_FILES  =['cloud.glb',...PROG_FILES];
+let   loadedCount=0;
+
+ALL_FILES.forEach(file=>{
+    loader.load('./'+file,gltf=>{
+        if(file==='cloud.glb'){
+            gltf.scene.traverse(n=>{if(n.isMesh)setupShatterCloud(n);});
+            gltf.scene=null;onLoaded();return;
+        }
+        const key=file.replace('.glb','');
+        const prog=PROGRAMS[key];
+        if(!prog){gltf.scene=null;onLoaded();return;}
+
+        registry[key]={meshes:[],materials:[],color:null};
+        gltf.scene.updateWorldMatrix(true,true);
+        const nodes=[];
+        gltf.scene.traverse(n=>{if(n.isMesh)nodes.push(n);});
+
+        nodes.forEach(n=>{
+            let glbColor=new THREE.Color(prog.fallbackColor);
+            if(n.material?.color){
+                const c=n.material.color;
+                const lum=c.r*0.299+c.g*0.587+c.b*0.114;
+                if(lum>0.04&&lum<0.97)glbColor.copy(c);
+            }
+            if(!registry[key].color)registry[key].color=glbColor.clone();
+
+            const mat=new THREE.ShaderMaterial({
+                uniforms:{
+                    uColor:   {value:glbColor.clone()},
+                    uOpacity: {value:0.82},
+                    uEmissive:{value:0.28},
+                    uYOffset: {value:0.0},
+                },
+                vertexShader:resinVert,fragmentShader:resinFrag,
+                transparent:true,depthWrite:false,side:THREE.DoubleSide,
+            });
+            n.updateWorldMatrix(true,false);
+            const wm=n.matrixWorld.clone();
+            n.removeFromParent();
+            n.matrix.copy(wm);
+            n.matrix.decompose(n.position,n.quaternion,n.scale);
+            n.matrixAutoUpdate=true;
+            n.material=mat;
+            n.userData.programKey=key;
+            programGroup.add(n);
+            registry[key].meshes.push({mesh:n,baseY:n.position.y});
+            registry[key].materials.push(mat);
+        });
+        gltf.scene=null;onLoaded();
+    });
+});
+
+function onLoaded(){
+    loadedCount++;
+    if(loadedCount<ALL_FILES.length)return;
+    const box=new THREE.Box3();
+    Object.values(registry).forEach(e=>e.meshes.forEach(({mesh})=>box.expandByObject(mesh)));
+    sceneCenter=box.isEmpty()?new THREE.Vector3():box.getCenter(new THREE.Vector3());
+    buildTravelLines();
+    buildHitProxies();
+    startIntro();
+}
+
+// ─── Intro — place camera immediately at final position, no zoom animation ──────
+function startIntro(){
+    const FINAL_POS=new THREE.Vector3(100,55,100);
+    const TARGET   =sceneCenter.clone();
+
+    camera.position.copy(FINAL_POS.clone().add(TARGET));
+    camera.lookAt(TARGET);
+    controls.target.copy(TARGET);
+    controls.enabled=true;
+
+    document.getElementById('ui-help').style.opacity='1';
+}
+
+// ─── Separation ───────────────────────────────────────────────────────────────
+const sliderWrap =document.getElementById('slider-wrap');
+const sliderInput=document.getElementById('sep-slider');
+
+function applySeparation(t){
+    Object.entries(registry).forEach(([key,entry])=>{
+        const target=(Y_LEVELS[key]??0)*STACK_SPACING*t;
+        entry.materials.forEach(mat=>{
+            gsap.to(mat.uniforms.uYOffset,{value:target,duration:0.5,ease:'power2.out'});
+        });
+        const line=travelLines.children.find(l=>l.userData.programKey===key);
+        if(line){
+            const lc=line.userData.localCenter;
+            const proxy={off:line.userData.currentOff??0};
+            gsap.killTweensOf(proxy);
+            gsap.to(proxy,{off:target,duration:0.5,ease:'power2.out',
+                onUpdate(){
+                    line.userData.currentOff=proxy.off;
+                    const pa=line.geometry.attributes.position.array;
+                    // Bottom: always at local centroid (moves with geometry via uYOffset in shader,
+                    // but since line is also in programGroup, centroid.y IS the visual base)
+                    pa[0]=lc.x; pa[1]=lc.y; pa[2]=lc.z;
+                    // Top: centroid + current Y separation offset
+                    pa[3]=lc.x; pa[4]=lc.y+proxy.off; pa[5]=lc.z;
+                    line.geometry.attributes.position.needsUpdate=true;
+                    line.computeLineDistances();
+                }
+            });
+            // Opacity: 0 when slider=0, grows with t
+            gsap.to(line.material,{opacity:t*(line.userData.baseOpacity||0.55),duration:0.3,ease:'power2.out'});
+        }
+    });
+}
+
+sliderInput.addEventListener('input',()=>applySeparation(parseFloat(sliderInput.value)));
+
+// ─── syncHitProxies — keeps invisible hit proxies aligned with visual geometry ──
+function syncHitProxies(){
+    const curRotY=programGroup.rotation.y;
+    Object.entries(hitProxies).forEach(([key,proxy])=>{
+        const entry=registry[key];
+        if(!entry)return;
+        const off=entry.materials[0]?.uniforms.uYOffset?.value??0;
+        const bc=proxy.baseWorldCenter; // world center at build time (no offset)
+        const dRot=curRotY-proxy.buildRotY;
+        const cos=Math.cos(dRot), sin=Math.sin(dRot);
+        // Rotate XZ by delta rotation, Y just gets the offset added
+        proxy.mesh.position.set(
+            bc.x*cos - bc.z*sin,
+            bc.y + off,
+            bc.x*sin + bc.z*cos
+        );
+    });
+}
+
+// ─── Panel UI ─────────────────────────────────────────────────────────────────
+const panel      =document.getElementById('info-panel');
+const panelSwatch=document.getElementById('panel-swatch');
+const panelName  =document.getElementById('panel-name');
+const panelDesc  =document.getElementById('panel-desc');
+const hoverLabel =document.getElementById('hover-label');
+
+function selectProgram(key){
+    selectedKey=key;
+    const prog=PROGRAMS[key];
+    const entry=registry[key];
+    Object.entries(registry).forEach(([k,e])=>{
+        const sel=k===key;
+        e.materials.forEach(mat=>{
+            gsap.to(mat.uniforms.uOpacity, {value:sel?0.92:0.35,duration:0.4,ease:'power2.inOut'});
+            gsap.to(mat.uniforms.uEmissive,{value:sel?0.50:0.05,duration:0.4,ease:'power2.inOut'});
+        });
+    });
+    const col='#'+(entry?.color??new THREE.Color(1,1,1)).getHexString();
+    panelSwatch.style.background=col;
+    panelName.textContent=prog.label;
+    panelName.style.color=col;
+    panelDesc.textContent=prog.desc;
+    panel.classList.add('visible');
+}
+
+function deselect(){
+    selectedKey=null;
+    Object.values(registry).forEach(e=>{
+        e.materials.forEach(mat=>{
+            gsap.to(mat.uniforms.uOpacity, {value:0.82,duration:0.4,ease:'power2.inOut'});
+            gsap.to(mat.uniforms.uEmissive,{value:0.28,duration:0.4,ease:'power2.inOut'});
+        });
+    });
+    panel.classList.remove('visible');
+}
+document.getElementById('panel-close').addEventListener('click',deselect);
+
+// ─── Raycaster ────────────────────────────────────────────────────────────────
+const raycaster=new THREE.Raycaster();
+const pointer  =new THREE.Vector2();
+let isDragging =false;
+let dragOrigin ={x:0,y:0};
+
+function buildHitProxies(){
+    hitProxyGroup.clear();
+    Object.keys(hitProxies).forEach(k=>delete hitProxies[k]);
+    programGroup.updateMatrixWorld(true);
+    Object.entries(registry).forEach(([key,entry])=>{
+        const box=new THREE.Box3();
+        entry.meshes.forEach(({mesh})=>box.expandByObject(mesh));
+        const size=new THREE.Vector3(); box.getSize(size);
+        const center=new THREE.Vector3(); box.getCenter(center);
+
+        // Moderate padding: close to geometry size but still forgiving on thin pieces
+        const padX=Math.max(size.x*1.25, size.x+4);
+        const padY=Math.max(size.y*1.25, size.y+4);
+        const padZ=Math.max(size.z*1.25, size.z+4);
+
+        const geo=new THREE.BoxGeometry(padX, padY, padZ);
+        const mat=new THREE.MeshBasicMaterial({visible:false, side:THREE.DoubleSide});
+        const mesh=new THREE.Mesh(geo,mat);
+        mesh.position.copy(center);
+        mesh.userData.programKey=key;
+        hitProxyGroup.add(mesh);
+
+        hitProxies[key]={
+            mesh,
+            baseWorldCenter: center.clone(),
+            buildRotY: programGroup.rotation.y,
+        };
+    });
+}
+
+function allProgMeshes(){
+    return Object.values(hitProxies).map(p=>p.mesh);
+}
+
+renderer.domElement.addEventListener('pointerdown',e=>{
+    isDragging=false;dragOrigin={x:e.clientX,y:e.clientY};
+});
+
+renderer.domElement.addEventListener('pointermove',e=>{
+    if(Math.abs(e.clientX-dragOrigin.x)>4||Math.abs(e.clientY-dragOrigin.y)>4)isDragging=true;
+
+    pointer.x= (e.clientX/innerWidth)*2-1;
+    pointer.y=-(e.clientY/innerHeight)*2+1;
+    raycaster.setFromCamera(pointer,camera);
+
+    const hits=raycaster.intersectObjects(allProgMeshes(),false);
+    if(hits.length){
+        const key =hits[0].object.userData.programKey;
+        const prog=PROGRAMS[key];
+        const col =registry[key]?.color;
+        hoverLabel.textContent  =prog?.hoverText??key;
+        hoverLabel.style.color  =col?'#'+col.getHexString():'#fff';
+        hoverLabel.style.opacity='1';
+        hoverLabel.style.left=(e.clientX+14)+'px';
+        hoverLabel.style.top =(e.clientY-6) +'px';
+    } else {
+        hoverLabel.style.opacity='0';
+    }
+});
+
+renderer.domElement.addEventListener('pointerup',e=>{
+    if(isDragging)return;
+    pointer.x= (e.clientX/innerWidth)*2-1;
+    pointer.y=-(e.clientY/innerHeight)*2+1;
+    raycaster.setFromCamera(pointer,camera);
+    const hits=raycaster.intersectObjects(allProgMeshes(),false);
+    if(hits.length){
+        const key=hits[0].object.userData.programKey;
+        key===selectedKey?deselect():selectProgram(key);
+    } else {
+        deselect();
+    }
+});
+
+// ─── Keyboard ─────────────────────────────────────────────────────────────────
+let isExploded=false;
+// Guard: prevent rapid double-fire that causes glitch
+let explodeAnimating=false;
+
+window.addEventListener('keydown',e=>{
+    if(e.code==='Space'&&cloudMaterial&&!explodeAnimating){
+        e.preventDefault();
+        isExploded=!isExploded;
+        explodeAnimating=true;
+
+        // Kill any existing tween on uExplode first to prevent conflicts
+        gsap.killTweensOf(cloudMaterial.uniforms.uExplode);
+
+        gsap.to(cloudMaterial.uniforms.uExplode,{
+            value:   isExploded?1.0:0.0,
+            duration:isExploded?0.9:1.8,
+            ease:    isExploded?'power4.out':'power3.inOut',
+            onComplete(){ explodeAnimating=false; }
+        });
+
+        if(isExploded){
+            // Flicker animation
+            sliderWrap.style.opacity='0';
+            sliderWrap.style.pointerEvents='auto';
+            sliderWrap.classList.remove('flicker');
+            void sliderWrap.offsetWidth; // force reflow
+            sliderWrap.classList.add('flicker');
+            travelLines.visible=true;
+        } else {
+            sliderWrap.classList.remove('flicker');
+            gsap.to(sliderWrap,{opacity:0,duration:0.3});
+            sliderWrap.style.pointerEvents='none';
+            travelLines.visible=false;
+            sliderInput.value='0';
+            applySeparation(0);
+        }
+    }
+    if(e.code==='Escape')deselect();
+});
+
+// ─── Render loop ──────────────────────────────────────────────────────────────
+function animate(t){
+    requestAnimationFrame(animate);
+    if(cloudMaterial)cloudMaterial.uniforms.uTime.value=t*0.001;
+    programGroup.rotation.y += 0.00018;
+    starContainer.position.copy(camera.position);
+    syncHitProxies();
+    hitProxyGroup.updateMatrixWorld(true);
+    controls.update();
+    renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+    camera.aspect=innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
