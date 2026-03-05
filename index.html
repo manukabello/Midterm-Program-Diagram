@@ -114,14 +114,257 @@ body::after{
     100%{opacity:1}
 }
 .flicker{ animation:flicker 0.4s ease forwards; }
+
+/* ─── LOADING SCREEN ─────────────────────────────────────────────── */
+#loading-screen{
+    position:fixed;inset:0;z-index:9999;
+    background:#000;
+    display:flex;flex-direction:column;
+    align-items:center;justify-content:center;
+    transition:opacity 0.8s ease;
+}
+#loading-screen.fade-out{opacity:0;pointer-events:none;}
+
+#loading-grid{
+    position:absolute;inset:0;pointer-events:none;
+    background:
+        linear-gradient(90deg,rgba(0,229,255,0.04) 1px,transparent 1px),
+        linear-gradient(0deg,rgba(0,229,255,0.04) 1px,transparent 1px);
+    background-size:40px 40px;
+}
+
+#loading-corner-tl,#loading-corner-tr,#loading-corner-bl,#loading-corner-br{
+    position:absolute;width:40px;height:40px;
+    border-color:var(--cyan);border-style:solid;
+    opacity:0.4;
+}
+#loading-corner-tl{top:30px;left:30px;border-width:1px 0 0 1px;}
+#loading-corner-tr{top:30px;right:30px;border-width:1px 1px 0 0;}
+#loading-corner-bl{bottom:30px;left:30px;border-width:0 0 1px 1px;}
+#loading-corner-br{bottom:30px;right:30px;border-width:0 1px 1px 0;}
+
+#loading-title{
+    font-family:'Orbitron',monospace;
+    font-size:clamp(18px,3vw,32px);
+    letter-spacing:0.35em;
+    color:var(--cyan);
+    text-shadow:0 0 20px var(--cyan),0 0 40px rgba(0,229,255,0.3);
+    margin-bottom:8px;
+    text-transform:uppercase;
+}
+#loading-subtitle{
+    font-family:'Share Tech Mono',monospace;
+    font-size:9px;letter-spacing:0.25em;
+    color:rgba(0,229,255,0.45);
+    margin-bottom:50px;
+    text-transform:uppercase;
+}
+
+#loading-bar-wrap{
+    width:min(420px,70vw);
+    position:relative;
+}
+#loading-bar-label{
+    font-family:'Share Tech Mono',monospace;
+    font-size:8px;letter-spacing:0.2em;
+    color:var(--amber);
+    text-shadow:0 0 6px var(--amber);
+    margin-bottom:8px;
+    display:flex;justify-content:space-between;
+}
+#loading-bar-track{
+    width:100%;height:2px;
+    background:rgba(0,229,255,0.1);
+    border:1px solid rgba(0,229,255,0.15);
+    position:relative;overflow:hidden;
+}
+#loading-bar-fill{
+    height:100%;width:0%;
+    background:var(--cyan);
+    box-shadow:0 0 10px var(--cyan),0 0 20px rgba(0,229,255,0.5);
+    transition:width 0.15s ease;
+    position:relative;
+}
+#loading-bar-fill::after{
+    content:'';position:absolute;right:0;top:0;
+    width:20px;height:100%;
+    background:linear-gradient(90deg,transparent,white);
+    opacity:0.7;
+}
+#loading-pct{
+    font-family:'Share Tech Mono',monospace;
+    font-size:8px;color:rgba(0,229,255,0.6);
+}
+
+#loading-status{
+    font-family:'Share Tech Mono',monospace;
+    font-size:8px;letter-spacing:0.18em;
+    color:rgba(0,229,255,0.45);
+    margin-top:14px;
+    min-height:14px;
+    text-transform:uppercase;
+}
+#loading-status.system-ready{
+    color:var(--amber);
+    text-shadow:0 0 8px var(--amber);
+    letter-spacing:0.4em;
+    font-size:11px;
+}
+
+#loading-scan{
+    position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(to bottom,transparent 0%,rgba(0,229,255,0.03) 50%,transparent 100%);
+    animation:scanMove 3s linear infinite;
+    height:40%;
+}
+@keyframes scanMove{
+    0%{transform:translateY(-100%);}
+    100%{transform:translateY(350%);}
+}
+
+/* ─── SPACESHIP EASTER EGG ──────────────────────────────────────── */
+#spaceship-layer{
+    position:fixed;inset:0;
+    pointer-events:none;
+    z-index:250; /* above canvas, below scanline (300) */
+}
+
+.spaceship-el{
+    position:absolute;
+    pointer-events:auto;
+    cursor:crosshair;
+    /* Anchor at top-center so vertical scale changes don't shift the ship up/down */
+    transform:translateX(-50%);
+    transform-origin:top center;
+    user-select:none;
+}
+.spaceship-img{
+    width:52px;
+    height:auto;
+    display:block;
+    filter:drop-shadow(0 0 6px rgba(255,100,0,0.7));
+    image-rendering:pixelated;
+}
+.spaceship-hpbar{
+    position:absolute;
+    top:-12px;left:50%;
+    transform:translateX(-50%);
+    width:36px;height:3px;
+    background:rgba(0,0,0,0.6);
+    border:1px solid rgba(255,180,0,0.4);
+}
+.spaceship-hpfill{
+    height:100%;
+    background:var(--amber);
+    box-shadow:0 0 4px var(--amber);
+    transition:width 0.15s;
+}
+.spaceship-label{
+    position:absolute;
+    top:-24px;left:50%;
+    transform:translateX(-50%);
+    font-family:'Share Tech Mono',monospace;
+    font-size:7px;letter-spacing:0.1em;
+    color:rgba(255,180,0,0.7);
+    white-space:nowrap;
+    pointer-events:none;
+}
+
+/* ─── KILL COUNTER ──────────────────────────────────────────────── */
+#kill-counter{
+    position:fixed;
+    bottom:24px;right:24px;
+    z-index:200;
+    pointer-events:none;
+    opacity:0;
+    transition:opacity 0.8s ease;
+    font-family:'Share Tech Mono',monospace;
+    letter-spacing:0.15em;
+    text-align:right;
+}
+#kill-counter.visible{ opacity:1; }
+
+#kill-counter-label{
+    font-size:7px;
+    color:var(--amber);
+    text-shadow:0 0 6px var(--amber);
+    text-transform:uppercase;
+    margin-bottom:4px;
+}
+#kill-counter-value{
+    font-family:'Orbitron',monospace;
+    font-size:36px;
+    font-weight:700;
+    color:var(--cyan);
+    text-shadow:0 0 14px var(--cyan), 0 0 30px rgba(0,229,255,0.35);
+    line-height:1;
+}
+#kill-counter-bar{
+    margin-top:6px;
+    width:100%;
+    height:1px;
+    background:rgba(0,229,255,0.15);
+    position:relative;
+}
+#kill-counter-bar::after{
+    content:'';
+    position:absolute;
+    right:0;top:0;
+    width:0%;height:100%;
+    background:var(--cyan);
+    box-shadow:0 0 8px var(--cyan);
+    transition:width 0.6s cubic-bezier(0.23,1,0.32,1);
+}
+#kill-counter-bar.pulse::after{
+    width:100%;
+}
+#kill-counter-sub{
+    font-size:7px;
+    color:rgba(0,229,255,0.35);
+    margin-top:5px;
+    text-transform:uppercase;
+    letter-spacing:0.2em;
+}
+@keyframes killFlash{
+    0%  { color:var(--amber); text-shadow:0 0 20px var(--amber),0 0 40px var(--amber); }
+    60% { color:var(--cyan);  text-shadow:0 0 14px var(--cyan),0 0 30px rgba(0,229,255,0.35); }
+    100%{ color:var(--cyan);  text-shadow:0 0 14px var(--cyan),0 0 30px rgba(0,229,255,0.35); }
+}
+.kill-flash{ animation:killFlash 0.5s ease forwards; }
 </style>
 </head>
 <body>
 
+<!-- ─── LOADING SCREEN ──────────────────────────────────────────────── -->
+<div id="loading-screen">
+    <div id="loading-grid"></div>
+    <div id="loading-scan"></div>
+    <div id="loading-corner-tl"></div>
+    <div id="loading-corner-tr"></div>
+    <div id="loading-corner-bl"></div>
+    <div id="loading-corner-br"></div>
+
+    <div id="loading-title">OPEN. CIRCUIT.</div>
+    <div id="loading-subtitle">ARCHITECTURAL SYSTEM v2.4 — INITIALIZING</div>
+
+    <div id="loading-bar-wrap">
+        <div id="loading-bar-label">
+            <span>GEOMETRY STREAM</span>
+            <span id="loading-pct">0%</span>
+        </div>
+        <div id="loading-bar-track">
+            <div id="loading-bar-fill"></div>
+        </div>
+    </div>
+    <div id="loading-status">AWAITING DATA PACKETS...</div>
+</div>
+
+<!-- ─── MAIN UI ─────────────────────────────────────────────────────── -->
 <div id="ui-help">
     [ SPACE ] — DETONATE STRUCTURAL CLOUD<br>
     [ CLICK ] — SELECT PROGRAM<br>
     [ ESC &nbsp;] — DESELECT<br>
+    [ X &nbsp;&nbsp;&nbsp;] — SPAWN HOSTILE<br>
     [ SCROLL ] — ZOOM &nbsp;|&nbsp; [ MOUSE ] — ORBIT
 </div>
 
@@ -137,6 +380,17 @@ body::after{
     <div id="panel-name"></div>
     <div id="panel-desc"></div>
     <div id="panel-close">[ ESC / CLICK TO CLOSE ]</div>
+</div>
+
+<!-- ─── SPACESHIP LAYER ─────────────────────────────────────────────── -->
+<div id="spaceship-layer"></div>
+
+<!-- ─── KILL COUNTER ────────────────────────────────────────────────── -->
+<div id="kill-counter">
+    <div id="kill-counter-label">HOSTILES NEUTRALIZED</div>
+    <div id="kill-counter-value">000</div>
+    <div id="kill-counter-bar"></div>
+    <div id="kill-counter-sub">CONFIRMED KILLS</div>
 </div>
 
 <script type="importmap">
@@ -452,7 +706,6 @@ function buildTravelLines(){
         if(level===0) return;
 
         // Compute bounding box centroid in programGroup LOCAL space
-        // (meshes are direct children of programGroup, position is local)
         const box=new THREE.Box3();
         entry.meshes.forEach(({mesh})=>box.expandByObject(mesh));
         const center=new THREE.Vector3();
@@ -486,14 +739,65 @@ function buildTravelLines(){
     });
 }
 
+// ─── Loading screen logic ──────────────────────────────────────────────────────
+const loadingScreen  = document.getElementById('loading-screen');
+const loadingBarFill = document.getElementById('loading-bar-fill');
+const loadingPct     = document.getElementById('loading-pct');
+const loadingStatus  = document.getElementById('loading-status');
+
+const STATUS_MSGS = [
+    'PARSING MESH TOPOLOGY...',
+    'LOADING SHADER PROGRAMS...',
+    'COMPILING GEOMETRY BUFFERS...',
+    'STREAMING PROGRAM DATA...',
+    'CALIBRATING RESIN MATRICES...',
+    'INITIALIZING CLOUD SYSTEM...',
+    'BUILDING SPATIAL REGISTRY...',
+    'LINKING ORBIT CONTROLS...',
+];
+let statusIdx = 0;
+const statusInterval = setInterval(()=>{
+    statusIdx = (statusIdx+1) % STATUS_MSGS.length;
+    loadingStatus.textContent = STATUS_MSGS[statusIdx];
+}, 1100);
+
+function updateLoadingProgress(pct){
+    const p = Math.min(100, Math.round(pct));
+    loadingBarFill.style.width = p+'%';
+    loadingPct.textContent = p+'%';
+}
+
+function dismissLoadingScreen(){
+    clearInterval(statusInterval);
+    loadingStatus.classList.add('system-ready');
+    loadingStatus.textContent = '— SYSTEM READY —';
+    updateLoadingProgress(100);
+    setTimeout(()=>{
+        loadingScreen.classList.add('fade-out');
+        setTimeout(()=>{ loadingScreen.style.display='none'; }, 850);
+    }, 900);
+}
+
 // ─── Load GLBs ────────────────────────────────────────────────────────────────
 const loader     =new GLTFLoader();
 const PROG_FILES =['admin.glb','cores.glb','education.glb','exhibition.glb','flex.glb','market.glb','restaurant.glb'];
 const ALL_FILES  =['cloud.glb',...PROG_FILES];
 let   loadedCount=0;
 
+// Track per-file progress for loading bar
+const fileProgress = {};
+ALL_FILES.forEach(f=>fileProgress[f]=0);
+
+function calcTotalProgress(){
+    const vals = Object.values(fileProgress);
+    return vals.reduce((a,b)=>a+b,0) / vals.length;
+}
+
 ALL_FILES.forEach(file=>{
-    loader.load('./'+file,gltf=>{
+    loader.load('./'+file, gltf=>{
+        fileProgress[file] = 100;
+        updateLoadingProgress(calcTotalProgress());
+
         if(file==='cloud.glb'){
             gltf.scene.traverse(n=>{if(n.isMesh)setupShatterCloud(n);});
             gltf.scene=null;onLoaded();return;
@@ -539,6 +843,13 @@ ALL_FILES.forEach(file=>{
             registry[key].materials.push(mat);
         });
         gltf.scene=null;onLoaded();
+
+    }, (xhr)=>{
+        // Per-file progress
+        if(xhr.total > 0){
+            fileProgress[file] = (xhr.loaded/xhr.total)*100;
+            updateLoadingProgress(calcTotalProgress());
+        }
     });
 });
 
@@ -551,6 +862,7 @@ function onLoaded(){
     buildTravelLines();
     buildHitProxies();
     startIntro();
+    dismissLoadingScreen();
 }
 
 // ─── Intro — place camera immediately at final position, no zoom animation ──────
@@ -564,6 +876,11 @@ function startIntro(){
     controls.enabled=true;
 
     document.getElementById('ui-help').style.opacity='1';
+
+    // Compute geometry exclusion radius for ship paths
+    computeGeoExclusion();
+    // Start continuous spawn cycle (first ship at 5s, then every 15-25s)
+    startSpawnCycle();
 }
 
 // ─── Separation ───────────────────────────────────────────────────────────────
@@ -778,18 +1095,350 @@ window.addEventListener('keydown',e=>{
         }
     }
     if(e.code==='Escape')deselect();
+    if(e.code==='KeyX'){ spawnShip(); }
 });
 
+// ─── SPACE INVADER EASTER EGG ──────────────────────────────────────────────────
+
+const MAX_SHIPS   = 5;
+const LASER_MS    = 125; // laser travel time — 125ms
+const shipLayer   = document.getElementById('spaceship-layer');
+
+// Bounding box of all geometry — computed once after load, used to keep ships outside
+let geoBBox   = new THREE.Box3();
+let geoExclusionRadius = 0; // 4× max half-extent of bounding box (XZ plane)
+
+function computeGeoExclusion(){
+    geoBBox = new THREE.Box3();
+    Object.values(registry).forEach(e=>e.meshes.forEach(({mesh})=>geoBBox.expandByObject(mesh)));
+    if(!geoBBox.isEmpty()){
+        const sz = new THREE.Vector3();
+        geoBBox.getSize(sz);
+        // 4× the largest horizontal half-extent
+        geoExclusionRadius = 4 * Math.max(sz.x, sz.z) / 2;
+    }
+}
+
+// ── Laser canvas overlay ─────────────────────────────────────────────────────
+const laserCanvas = document.createElement('canvas');
+laserCanvas.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:249;';
+laserCanvas.width  = innerWidth;
+laserCanvas.height = innerHeight;
+document.body.appendChild(laserCanvas);
+const laserCtx = laserCanvas.getContext('2d');
+window.addEventListener('resize',()=>{
+    laserCanvas.width  = innerWidth;
+    laserCanvas.height = innerHeight;
+});
+
+// ── Active lasers ─────────────────────────────────────────────────────────────
+// { sx,sy, ex,ey, startTime, duration }
+const activeLasers = [];
+
+// ── Ship pool ─────────────────────────────────────────────────────────────────
+// Each ship: { el, hp, alive, fadingIn, opacity, frame, animInterval,
+//              worldPos, localPos,
+//              paraStart, paraEnd, paraApex, paraT, paraSpeed, paraDone }
+const ships = [];
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+// Quadratic Bezier
+function bezier3(A, B, C, t, out){
+    const s = 1 - t;
+    out.x = s*s*A.x + 2*s*t*B.x + t*t*C.x;
+    out.y = s*s*A.y + 2*s*t*B.y + t*t*C.y;
+    out.z = s*s*A.z + 2*s*t*B.z + t*t*C.z;
+}
+
+// Random point outside the exclusion radius around the building centre
+function randomOrbitPoint(){
+    const angle  = Math.random() * Math.PI * 2;
+    const minR   = geoExclusionRadius > 0 ? geoExclusionRadius : 30;
+    const radius = minR + 8 + Math.random() * 20;
+    const height = 8 + Math.random() * 28;
+    return new THREE.Vector3(
+        Math.cos(angle) * radius,
+        height,
+        Math.sin(angle) * radius
+    );
+}
+
+function newParabolicArc(ship, fromLocal){
+    ship.paraStart.copy(fromLocal || randomOrbitPoint());
+    ship.paraEnd.copy(randomOrbitPoint());
+    ship.paraApex.lerpVectors(ship.paraStart, ship.paraEnd, 0.5);
+    ship.paraApex.y += 8 + Math.random() * 18;
+    ship.paraT    = 0;
+    ship.paraDone = false;
+    ship.paraSpeed = 0.00012 + Math.random() * 0.00010;
+}
+
+// Project 3D world pos → 2D screen px (shared scratch vec)
+const _ndcVec = new THREE.Vector3();
+function worldToScreen(worldPos){
+    _ndcVec.copy(worldPos).project(camera);
+    return {
+        x: (_ndcVec.x * 0.5 + 0.5) * innerWidth,
+        y: (-_ndcVec.y * 0.5 + 0.5) * innerHeight,
+        behindCam: _ndcVec.z > 1,
+        ndcZ: _ndcVec.z,
+    };
+}
+
+// ── Spawn a new ship ──────────────────────────────────────────────────────────
+function spawnShip(){
+    // Count living ships (not yet exploded)
+    const alive = ships.filter(s=>s.alive).length;
+    if(alive >= MAX_SHIPS) return;
+
+    const ship = {
+        el:           null,
+        hp:           2,
+        alive:        true,
+        fadingIn:     true,
+        opacity:      0,
+        frame:        0,
+        animInterval: null,
+        worldPos:     new THREE.Vector3(),
+        localPos:     new THREE.Vector3(),
+        paraStart:    new THREE.Vector3(),
+        paraEnd:      new THREE.Vector3(),
+        paraApex:     new THREE.Vector3(),
+        paraT:        0,
+        paraSpeed:    0.00014,
+        paraDone:     false,
+    };
+    ships.push(ship);
+
+    // Ensure exclusion radius is computed
+    if(geoExclusionRadius === 0) computeGeoExclusion();
+
+    newParabolicArc(ship, null);
+
+    // DOM
+    ship.el = document.createElement('div');
+    ship.el.className = 'spaceship-el';
+    ship.el.style.opacity = '0';
+    ship.el.innerHTML = `
+        <div class="spaceship-label">HOSTILE · CLASS-I</div>
+        <div class="spaceship-hpbar"><div class="spaceship-hpfill" style="width:100%"></div></div>
+        <img class="spaceship-img" src="spaceship_frame1.svg" alt="enemy">
+    `;
+    shipLayer.appendChild(ship.el);
+
+    // 12fps sprite flip
+    ship.animInterval = setInterval(()=>{
+        if(!ship.alive) return;
+        ship.frame = 1 - ship.frame;
+        const img = ship.el?.querySelector('.spaceship-img');
+        if(img) img.src = ship.frame === 0 ? 'spaceship_frame1.svg' : 'spaceship_frame2.svg';
+    }, 1000/12);
+
+    // Click → laser + delayed hit
+    ship.el.addEventListener('pointerdown', (e)=>{
+        e.stopPropagation();
+        if(!ship.alive) return;
+        shootLaser(ship);
+        setTimeout(()=>{ if(ship.alive) hitShip(ship); }, LASER_MS);
+    });
+}
+
+function hitShip(ship){
+    ship.hp--;
+    const fill = ship.el?.querySelector('.spaceship-hpfill');
+    if(fill) fill.style.width = (ship.hp <= 0 ? 0 : 50) + '%';
+    if(ship.hp <= 0) destroyShip(ship);
+}
+
+function destroyShip(ship){
+    ship.alive = false;
+    clearInterval(ship.animInterval);
+    incrementKills();
+
+    const img = ship.el?.querySelector('.spaceship-img');
+    if(img){
+        img.src = 'explosion.gif';
+        img.style.width = '72px';
+        img.style.filter = 'drop-shadow(0 0 16px rgba(255,100,0,1))';
+    }
+    const label = ship.el?.querySelector('.spaceship-label');
+    if(label) label.textContent = '— NEUTRALIZED —';
+    const hp = ship.el?.querySelector('.spaceship-hpbar');
+    if(hp) hp.style.opacity = '0';
+
+    // Remove DOM + pool entry after explosion plays
+    setTimeout(()=>{
+        ship.el?.remove();
+        const idx = ships.indexOf(ship);
+        if(idx !== -1) ships.splice(idx, 1);
+    }, 1200);
+}
+
+// ── Kill counter ──────────────────────────────────────────────────────────────
+let killCount = 0;
+const killCounterEl    = document.getElementById('kill-counter');
+const killCounterValue = document.getElementById('kill-counter-value');
+const killCounterBar   = document.getElementById('kill-counter-bar');
+
+function incrementKills(){
+    killCount++;
+    // Show on first kill
+    if(killCount === 1) killCounterEl.classList.add('visible');
+
+    // Zero-padded to 3 digits
+    killCounterValue.textContent = String(killCount).padStart(3,'0');
+
+    // Flash the number amber then back to cyan
+    killCounterValue.classList.remove('kill-flash');
+    void killCounterValue.offsetWidth; // reflow to restart animation
+    killCounterValue.classList.add('kill-flash');
+
+    // Bar pulse: reset width then re-apply to retrigger transition
+    killCounterBar.classList.remove('pulse');
+    void killCounterBar.offsetWidth;
+    killCounterBar.classList.add('pulse');
+}
+
+// Continuous spawn timer — first ship at 5s, then one every 13s
+function startSpawnCycle(){
+    setTimeout(()=>{
+        spawnShip();
+        setInterval(()=>{ spawnShip(); }, 15000);
+    }, 5000);
+}
+
+// ── Laser ─────────────────────────────────────────────────────────────────────
+function shootLaser(ship){
+    const sx = innerWidth  / 2;
+    const sy = innerHeight / 2;
+    const sc = worldToScreen(ship.worldPos);
+    activeLasers.push({
+        sx, sy,
+        ex: sc.x, ey: sc.y,
+        startTime: performance.now(),
+        duration:  LASER_MS,
+    });
+}
+
+function updateLasers(now){
+    laserCtx.clearRect(0, 0, laserCanvas.width, laserCanvas.height);
+    for(let i = activeLasers.length - 1; i >= 0; i--){
+        const l   = activeLasers[i];
+        const age = (now - l.startTime) / l.duration;
+        if(age >= 1){ activeLasers.splice(i,1); continue; }
+
+        const tipX = l.sx + (l.ex - l.sx) * age;
+        const tipY = l.sy + (l.ey - l.sy) * age;
+        const tailAge = Math.max(0, age - 0.28);
+        const tailX = l.sx + (l.ex - l.sx) * tailAge;
+        const tailY = l.sy + (l.ey - l.sy) * tailAge;
+        const alpha = age > 0.8 ? 1 - (age - 0.8) / 0.2 : 1;
+
+        // Glow
+        laserCtx.save();
+        laserCtx.globalAlpha = alpha * 0.35;
+        laserCtx.strokeStyle = '#ff8800';
+        laserCtx.lineWidth = 6;
+        laserCtx.shadowColor = '#ff4400';
+        laserCtx.shadowBlur  = 18;
+        laserCtx.lineCap = 'round';
+        laserCtx.beginPath();
+        laserCtx.moveTo(tailX, tailY);
+        laserCtx.lineTo(tipX,  tipY);
+        laserCtx.stroke();
+        laserCtx.restore();
+
+        // Core
+        laserCtx.save();
+        laserCtx.globalAlpha = alpha;
+        laserCtx.strokeStyle = '#ff2200';
+        laserCtx.lineWidth = 2;
+        laserCtx.shadowColor = '#ff6600';
+        laserCtx.shadowBlur  = 8;
+        laserCtx.lineCap = 'round';
+        laserCtx.beginPath();
+        laserCtx.moveTo(tailX, tailY);
+        laserCtx.lineTo(tipX,  tipY);
+        laserCtx.stroke();
+        laserCtx.restore();
+
+        // Tip spark
+        laserCtx.save();
+        laserCtx.globalAlpha = alpha * 0.9;
+        const g = laserCtx.createRadialGradient(tipX, tipY, 0, tipX, tipY, 10);
+        g.addColorStop(0,   'rgba(255,255,180,0.95)');
+        g.addColorStop(0.4, 'rgba(255,80,0,0.6)');
+        g.addColorStop(1,   'rgba(255,0,0,0)');
+        laserCtx.fillStyle = g;
+        laserCtx.beginPath();
+        laserCtx.arc(tipX, tipY, 10, 0, Math.PI*2);
+        laserCtx.fill();
+        laserCtx.restore();
+    }
+}
+
+// ── Per-frame ship update ─────────────────────────────────────────────────────
+function updateAllShips(dtMs){
+    programGroup.updateMatrixWorld(false);
+
+    for(const ship of ships){
+        if(!ship.alive || !ship.el) continue;
+
+        // Advance parabolic arc
+        if(!ship.paraDone){
+            ship.paraT += ship.paraSpeed * dtMs;
+            if(ship.paraT >= 1){ ship.paraT = 1; ship.paraDone = true; }
+            bezier3(ship.paraStart, ship.paraApex, ship.paraEnd, ship.paraT, ship.localPos);
+        } else {
+            newParabolicArc(ship, ship.localPos.clone());
+        }
+
+        // Local → world
+        ship.worldPos.copy(ship.localPos).applyMatrix4(programGroup.matrixWorld);
+
+        // Screen projection
+        const sc = worldToScreen(ship.worldPos);
+
+        // Always visible — no behind-cam hiding, no occlusion culling
+        if(sc.behindCam){
+            // Still fade in even if behind cam; just keep last position
+            // Don't move the element, let it stay where it was
+        } else {
+            ship.el.style.left = sc.x + 'px';
+            // Anchor top of ship image at projected Y (transform-origin is top center)
+            ship.el.style.top  = sc.y + 'px';
+        }
+
+        // Fade-in over 2 seconds
+        if(ship.fadingIn){
+            ship.opacity = Math.min(1, ship.opacity + dtMs / 2000);
+            if(ship.opacity >= 1){ ship.opacity = 1; ship.fadingIn = false; }
+        }
+
+        // Perspective scale — applied to transform, anchored at top
+        const depth = sc.ndcZ ?? 0;
+        const scale = Math.max(0.5, Math.min(1.4, 1 - depth * 0.3));
+        ship.el.style.opacity   = String(ship.opacity);
+        ship.el.style.transform = `translateX(-50%) scaleX(${scale}) scaleY(${scale})`;
+    }
+}
+
 // ─── Render loop ──────────────────────────────────────────────────────────────
+let _lastT = 0;
 function animate(t){
     requestAnimationFrame(animate);
-    if(cloudMaterial)cloudMaterial.uniforms.uTime.value=t*0.001;
+    const dt = _lastT > 0 ? Math.min(t - _lastT, 50) : 16;
+    _lastT = t;
+
+    if(cloudMaterial) cloudMaterial.uniforms.uTime.value = t * 0.001;
     programGroup.rotation.y += 0.00018;
     starContainer.position.copy(camera.position);
     syncHitProxies();
     hitProxyGroup.updateMatrixWorld(true);
     controls.update();
-    renderer.render(scene,camera);
+    updateAllShips(dt);
+    updateLasers(t);
+    renderer.render(scene, camera);
 }
 animate();
 
